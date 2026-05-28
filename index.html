@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="小月历">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%23ff5885'/><text x='96' y='130' font-size='110' text-anchor='middle'>🌸</text></svg>">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff5885">
+<title>小月历 · 经期助手</title>
+<style>
+:root {
+  --pink-50: #fff0f5;  --pink-100: #ffe0ea; --pink-200: #ffc1d6;
+  --pink-300: #ff9ebb; --pink-400: #ff7ba0; --pink-500: #ff5885;
+  --pink-600: #e64d75; --purple-300: #d4b8e0; --purple-500: #9b6db5;
+  --bg: #faf5f8; --card: #ffffff; --text: #3d2c35; --sub: #8a7a80;
+  --radius: 18px; --shadow: 0 2px 16px rgba(180,120,140,0.10);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: "PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+  background: linear-gradient(160deg, #fdf2f7 0%, #f7ecf4 30%, #faf5fb 60%, #fef8fa 100%);
+  min-height: 100vh; min-height: 100dvh;
+  color: var(--text); -webkit-tap-highlight-color: transparent;
+  padding-bottom: 90px;
+}
+
+/* 顶部导航 */
+header {
+  padding: 16px 20px 10px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+header h1 { font-size: 22px; font-weight: 700; }
+header .badge {
+  background: var(--pink-200); color: var(--pink-600);
+  font-size: 11px; padding: 4px 12px; border-radius: 20px;
+  font-weight: 600;
+}
+
+/* 状态卡片 */
+.status-card {
+  margin: 10px 16px 14px; padding: 18px 20px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: 14px;
+}
+.status-emoji { font-size: 42px; }
+.status-info { flex: 1; }
+.status-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.status-desc { font-size: 13px; color: var(--sub); }
+.status-badge {
+  padding: 6px 14px; border-radius: 20px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.badge-safe   { background: #e8f5e9; color: #4caf50; }
+.badge-period { background: var(--pink-200); color: var(--pink-600); }
+.badge-warn   { background: #fff3e0; color: #ef6c00; }
+.badge-nodata { background: #f3e5f5; color: var(--purple-500); }
+
+/* 月份导航 */
+.month-nav {
+  display: flex; align-items: center; justify-content: center;
+  gap: 20px; margin: 8px 0 4px;
+}
+.month-nav .arrow {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--card); border: none;
+  font-size: 16px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text);
+}
+.month-title { font-size: 17px; font-weight: 700; min-width: 100px; text-align: center; }
+
+/* 日历 */
+.calendar {
+  margin: 0 12px; padding: 14px 8px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.weekdays {
+  display: grid; grid-template-columns: repeat(7,1fr);
+  text-align: center; font-size: 12px; color: var(--sub);
+  margin-bottom: 6px; font-weight: 600;
+}
+.day-grid {
+  display: grid; grid-template-columns: repeat(7,1fr);
+  gap: 4px 0;
+}
+.day-cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; border-radius: 50%; cursor: pointer; position: relative;
+  transition: all 0.15s; font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+}
+.day-cell:active { transform: scale(0.9); }
+.day-cell.other { color: #d0c8cc; }
+.day-cell.today { font-weight: 800; color: var(--pink-500); }
+.day-cell.today::after {
+  content: ''; position: absolute; bottom: 3px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--pink-400);
+}
+.day-cell.selected { background: var(--pink-500); color: #fff; }
+.day-cell.period { background: #ffe0ea; color: var(--pink-600); border-radius: 50%; }
+.day-cell.period.selected { background: var(--pink-500); color: #fff; }
+.day-cell.predicted { background: #fff0f5; color: var(--pink-400); border-radius: 50%; }
+
+/* 图例 */
+.legend {
+  display: flex; gap: 16px; justify-content: center;
+  margin: 12px 0 4px; font-size: 11px; color: var(--sub);
+}
+.legend span { display: flex; align-items: center; gap: 4px; }
+.legend .dot {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+}
+.dot-period { background: #ffc1d6; }
+.dot-predict { background: #ffe0ea; }
+.dot-today { background: var(--pink-400); width:6px; height:6px; }
+
+/* 快速记录面板 */
+.quick-panel {
+  margin: 14px 16px; padding: 18px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.quick-panel h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+.quick-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quick-btn {
+  padding: 14px; border-radius: 14px; border: 2px solid transparent;
+  background: var(--pink-50); font-size: 14px; font-weight: 600;
+  cursor: pointer; text-align: center; transition: all 0.2s;
+  color: var(--text); font-family: inherit;
+}
+.quick-btn:active { transform: scale(0.96); }
+.quick-btn.primary { background: var(--pink-500); color: #fff; border-color: var(--pink-500); }
+
+/* 症状选择器 */
+.symptom-row {
+  display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap;
+}
+.symptom-tag {
+  padding: 8px 14px; border-radius: 20px; border: 1.5px solid #e8dce4;
+  background: #fff; font-size: 13px; cursor: pointer;
+  transition: all 0.15s; color: var(--sub);
+}
+.symptom-tag.active { background: var(--pink-100); border-color: var(--pink-400); color: var(--pink-600); }
+
+/* 底部导航 */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex; border-top: 1px solid rgba(0,0,0,0.05);
+  padding: 8px 0 env(safe-area-inset-bottom,8px);
+  z-index: 100;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 3px; padding: 6px; cursor: pointer; border: none;
+  background: none; font-family: inherit; color: var(--sub);
+  font-size: 11px; font-weight: 500;
+}
+.nav-item.active { color: var(--pink-500); font-weight: 700; }
+.nav-item .icon { font-size: 22px; }
+
+/* 页面面板 */
+.page { display: none; }
+.page.show { display: block; }
+
+/* 统计页 */
+.stats-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; margin: 14px 16px;
+}
+.stat-card {
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px; text-align: center;
+}
+.stat-value { font-size: 32px; font-weight: 800; color: var(--pink-500); }
+.stat-label { font-size: 12px; color: var(--sub); margin-top: 4px; }
+
+.history-list {
+  margin: 0 16px; padding: 16px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.history-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid #f5eef3;
+}
+.history-item:last-child { border: none; }
+.history-date { font-weight: 600; font-size: 14px; }
+.history-detail { font-size: 12px; color: var(--sub); }
+
+/* 设置页 */
+.settings-section {
+  margin: 14px 16px; padding: 18px;
+  background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.setting-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid #f5eef3;
+}
+.setting-row:last-child { border: none; }
+.setting-label { font-size: 15px; font-weight: 500; }
+.setting-value { font-size: 14px; color: var(--sub); }
+.setting-input {
+  width: 60px; padding: 6px 10px; border-radius: 10px;
+  border: 1.5px solid #e8dce4; font-size: 15px; text-align: center;
+  font-family: inherit; color: var(--text);
+}
+.setting-input:focus { outline: none; border-color: var(--pink-400); }
+
+/* 弹窗 */
+.modal-overlay {
+  position: fixed; top:0;left:0;right:0;bottom:0;
+  background: rgba(0,0,0,0.4); z-index: 200;
+  display: none; align-items: flex-end; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-sheet {
+  background: #fff; border-radius: 20px 20px 0 0;
+  width: 100%; max-width: 450px; padding: 24px 20px 40px;
+  animation: slideUp 0.25s ease-out;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.modal-sheet h3 { font-size: 17px; margin-bottom: 16px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+.modal-btn {
+  flex: 1; padding: 14px; border-radius: 14px; border: none;
+  font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.modal-btn.cancel { background: #f3f0f2; color: var(--text); }
+.modal-btn.confirm { background: var(--pink-500); color: #fff; }
+
+/* Toast */
+.toast {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(0.8);
+  background: rgba(60,30,40,0.88); color: #fff; padding: 12px 24px;
+  border-radius: 12px; font-size: 14px; font-weight: 600;
+  z-index: 300; pointer-events: none; opacity: 0;
+  transition: all 0.2s;
+}
+.toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+</style>
+</head>
+<body>
+
+<!-- 头部 -->
+<header>
+  <h1>🌸 小月历</h1>
+  <span class="badge" id="topBadge">等你记录</span>
+</header>
+
+<!-- 状态卡片 -->
+<div class="status-card" id="statusCard">
+  <div class="status-emoji" id="statusEmoji">🌙</div>
+  <div class="status-info">
+    <div class="status-title" id="statusTitle">欢迎来到小月历</div>
+    <div class="status-desc" id="statusDesc">开始记录，我会帮你预测周期</div>
+  </div>
+  <span class="status-badge badge-nodata" id="statusBadge">新用户</span>
+</div>
+
+<!-- 日页面 -->
+<div class="page show" id="pageCalendar">
+  <div class="month-nav">
+    <button class="arrow" onclick="prevMonth()">◀</button>
+    <div class="month-title" id="monthTitle"></div>
+    <button class="arrow" onclick="nextMonth()">▶</button>
+  </div>
+  <div class="calendar">
+    <div class="weekdays">
+      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+    </div>
+    <div class="day-grid" id="dayGrid"></div>
+  </div>
+  <div class="legend">
+    <span><span class="dot dot-period"></span>经期</span>
+    <span><span class="dot dot-predict"></span>预测</span>
+    <span><span class="dot dot-today"></span>今天</span>
+  </div>
+
+  <div class="quick-panel" id="quickPanel">
+    <h3>📝 快速记录</h3>
+    <div class="quick-btns">
+      <button class="quick-btn primary" onclick="togglePeriod()" id="btnPeriod">🔴 标记/取消经期</button>
+      <button class="quick-btn" onclick="markEnd()" id="btnEnd">✅ 经期结束</button>
+    </div>
+    <div class="symptom-row" id="symptomRow" style="display:none;">
+      <span class="symptom-tag" onclick="tagSymptom(this,'痛经')">😣 痛经</span>
+      <span class="symptom-tag" onclick="tagSymptom(this,'腰酸')">😮‍💨 腰酸</span>
+      <span class="symptom-tag" onclick="tagSymptom(this,'疲惫')">😴 疲惫</span>
+      <span class="symptom-tag" onclick="tagSymptom(this,'烦躁')">😤 烦躁</span>
+      <span class="symptom-tag" onclick="tagSymptom(this,'胃口好')">🍰 胃口好</span>
+    </div>
+  </div>
+</div>
+
+<!-- 统计页面 -->
+<div class="page" id="pageStats">
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-value" id="statCycle">--</div><div class="stat-label">平均周期（天）</div></div>
+    <div class="stat-card"><div class="stat-value" id="statDuration">--</div><div class="stat-label">平均经期（天）</div></div>
+    <div class="stat-card"><div class="stat-value" id="statCount">0</div><div class="stat-label">已记录次数</div></div>
+    <div class="stat-card"><div class="stat-value" id="statNext">--</div><div class="stat-label">预计下次</div></div>
+  </div>
+  <div class="history-list">
+    <h3 style="margin-bottom:12px;">📋 历史记录</h3>
+    <div id="historyList"><div style="color:var(--sub);text-align:center;padding:20px;">暂无记录，开始标记吧 🌸</div></div>
+  </div>
+</div>
+
+<!-- 设置页面 -->
+<div class="page" id="pageSettings">
+  <div class="settings-section">
+    <h3 style="margin-bottom:8px;">⚙️ 个人设置</h3>
+    <div class="setting-row">
+      <span class="setting-label">平均周期</span>
+      <input class="setting-input" id="setCycle" type="number" value="28" min="20" max="45" onchange="saveSettings()"> 天
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">经期持续</span>
+      <input class="setting-input" id="setDuration" type="number" value="5" min="2" max="10" onchange="saveSettings()"> 天
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">提前提醒</span>
+      <input class="setting-input" id="setRemind" type="number" value="1" min="0" max="7" onchange="saveSettings()"> 天前
+    </div>
+  </div>
+  <div class="settings-section">
+    <h3 style="margin-bottom:8px;">📊 数据管理</h3>
+    <div class="setting-row" onclick="exportData()" style="cursor:pointer;">
+      <span class="setting-label">📤 导出数据</span>
+      <span class="setting-value">备份 ›</span>
+    </div>
+    <div class="setting-row" onclick="importData()" style="cursor:pointer;">
+      <span class="setting-label">📥 导入数据</span>
+      <span class="setting-value">恢复 ›</span>
+    </div>
+    <div class="setting-row" onclick="clearAll()" style="cursor:pointer;">
+      <span class="setting-label">🗑 清除所有数据</span>
+      <span class="setting-value" style="color:#e53935;">谨慎 ›</span>
+    </div>
+  </div>
+</div>
+
+<!-- 底部导航 -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="switchPage('calendar')"><span class="icon">📅</span>日历</button>
+  <button class="nav-item" onclick="switchPage('stats')"><span class="icon">📊</span>统计</button>
+  <button class="nav-item" onclick="switchPage('settings')"><span class="icon">⚙️</span>设置</button>
+</nav>
+
+<!-- 确认弹窗 -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-sheet">
+    <h3 id="modalTitle">提示</h3>
+    <p id="modalMsg" style="color:var(--sub);font-size:14px;"></p>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal()">取消</button>
+      <button class="modal-btn confirm" id="modalConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============ 数据模型 ============
+const STORAGE_KEY = 'xiaoyueli_data';
+const SETTINGS_KEY = 'xiaoyueli_settings';
+
+let periods = [];       // [{start:'2025-05-01', end:'2025-05-05', symptoms:['痛经','疲惫']}]
+let settings = { cycleDays: 28, periodDays: 5, remindBefore: 1 };
+let selectedDate = null;
+let currentYear, currentMonth;
+
+function loadData() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    periods = d ? JSON.parse(d) : [];
+  } catch(e) { periods = []; }
+  try {
+    const s = localStorage.getItem(SETTINGS_KEY);
+    if (s) settings = { ...settings, ...JSON.parse(s) };
+  } catch(e) {}
+  document.getElementById('setCycle').value = settings.cycleDays;
+  document.getElementById('setDuration').value = settings.periodDays;
+  document.getElementById('setRemind').value = settings.remindBefore;
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(periods));
+}
+function saveSettings() {
+  settings.cycleDays = parseInt(document.getElementById('setCycle').value) || 28;
+  settings.periodDays = parseInt(document.getElementById('setDuration').value) || 5;
+  settings.remindBefore = parseInt(document.getElementById('setRemind').value) || 1;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  renderCalendar();
+  updateStatus();
+}
+
+// ============ 日历逻辑 ============
+function prevMonth() {
+  currentMonth--; if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+  renderCalendar();
+}
+function nextMonth() {
+  currentMonth++; if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  renderCalendar();
+}
+
+function getPeriodRange(dayStr) {
+  for (let p of periods) {
+    if (dayStr >= p.start && dayStr <= p.end) return p;
+  }
+  return null;
+}
+
+function isInPeriod(dayStr) {
+  return !!getPeriodRange(dayStr);
+}
+
+function isPredicted(dayStr) {
+  if (periods.length === 0) return false;
+  const last = periods[periods.length - 1];
+  const lastStart = new Date(last.start + 'T00:00:00');
+  const nextStart = new Date(lastStart);
+  nextStart.setDate(nextStart.getDate() + settings.cycleDays);
+  const nextEnd = new Date(nextStart);
+  nextEnd.setDate(nextEnd.getDate() + settings.periodDays - 1);
+
+  const check = new Date(dayStr + 'T00:00:00');
+  return check >= nextStart && check <= nextEnd;
+}
+
+function renderCalendar() {
+  const title = document.getElementById('monthTitle');
+  title.textContent = `${currentYear}年 ${currentMonth + 1}月`;
+
+  const grid = document.getElementById('dayGrid');
+  grid.innerHTML = '';
+
+  const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const daysInPrev  = new Date(currentYear, currentMonth, 0).getDate();
+
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  // 上月末尾
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const d = daysInPrev - i;
+    const dayStr = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    // use previous month/year
+    let py = currentYear, pm = currentMonth;
+    if (pm === 0) { pm = 12; py--; }
+    const fullStr = `${py}-${String(pm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    grid.appendChild(createDayCell(d, 'other', fullStr, todayStr));
+  }
+
+  // 本月
+  for (let d = 1; d <= daysInMonth; d++) {
+    const fullStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls = '';
+    if (fullStr === todayStr) cls = 'today';
+    if (isInPeriod(fullStr)) cls += ' period';
+    if (isPredicted(fullStr) && !isInPeriod(fullStr)) cls += ' predicted';
+    if (selectedDate === fullStr) cls += ' selected';
+    grid.appendChild(createDayCell(d, cls, fullStr, todayStr));
+  }
+
+  // 下月开头
+  const remaining = 7 - (grid.children.length % 7);
+  if (remaining < 7) {
+    for (let d = 1; d <= remaining; d++) {
+      let ny = currentYear, nm = currentMonth + 2;
+      if (nm > 12) { nm = 1; ny++; }
+      const fullStr = `${ny}-${String(nm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      grid.appendChild(createDayCell(d, 'other', fullStr, todayStr));
+    }
+  }
+
+  updateQuickPanel();
+}
+
+function createDayCell(d, cls, fullStr, todayStr) {
+  const div = document.createElement('div');
+  div.className = 'day-cell ' + cls;
+  div.textContent = d;
+  div.onclick = () => selectDate(fullStr);
+  return div;
+}
+
+function selectDate(dayStr) {
+  selectedDate = dayStr;
+  renderCalendar();
+  updateQuickPanel();
+}
+
+function updateQuickPanel() {
+  const panel = document.getElementById('quickPanel');
+  const symptomRow = document.getElementById('symptomRow');
+  const btnPeriod = document.getElementById('btnPeriod');
+  const btnEnd = document.getElementById('btnEnd');
+
+  if (!selectedDate) {
+    btnPeriod.textContent = '🔴 请先点击日历上的日期';
+    btnPeriod.className = 'quick-btn';
+    symptomRow.style.display = 'none';
+    btnEnd.style.display = 'none';
+    return;
+  }
+
+  const inPeriod = isInPeriod(selectedDate);
+  btnPeriod.className = 'quick-btn primary';
+  btnEnd.style.display = 'inline-block';
+
+  if (inPeriod) {
+    btnPeriod.textContent = '🔴 取消经期标记';
+    symptomRow.style.display = 'flex';
+    const p = getPeriodRange(selectedDate);
+    updateSymptomTags(p ? p.symptoms || [] : []);
+  } else {
+    btnPeriod.textContent = '🔴 标记为经期';
+    symptomRow.style.display = 'none';
+    btnEnd.style.display = 'none';
+  }
+}
+
+// ============ 经期操作 ============
+function togglePeriod() {
+  if (!selectedDate) return;
+  if (isInPeriod(selectedDate)) {
+    // 取消：删除包含该日期的整个经期记录
+    periods = periods.filter(p => !(selectedDate >= p.start && selectedDate <= p.end));
+    saveData();
+    toast('已取消经期标记');
+  } else {
+    // 标记：创建新经期
+    const endDate = new Date(selectedDate + 'T00:00:00');
+    endDate.setDate(endDate.getDate() + settings.periodDays - 1);
+    const endStr = formatDate(endDate);
+    // 检查是否与已有记录重叠
+    let overlap = false;
+    for (let p of periods) {
+      if (selectedDate <= p.end && endStr >= p.start) overlap = true;
+    }
+    if (overlap) {
+      toast('与已有记录重叠，请检查');
+      return;
+    }
+    periods.push({ start: selectedDate, end: endStr, symptoms: [] });
+    periods.sort((a,b) => a.start.localeCompare(b.start));
+    saveData();
+    toast('已标记经期 ✅');
+  }
+  renderCalendar();
+  updateStatus();
+  if (document.getElementById('pageStats').classList.contains('show')) renderStats();
+}
+
+function markEnd() {
+  if (!selectedDate || !isInPeriod(selectedDate)) {
+    toast('请先选择经期中的日期');
+    return;
+  }
+  const p = getPeriodRange(selectedDate);
+  if (p) {
+    p.end = selectedDate;
+    p.symptoms = p.symptoms || [];
+    saveData();
+    toast('经期结束日期已更新');
+  }
+  renderCalendar();
+  updateStatus();
+}
+
+function tagSymptom(el, symptom) {
+  el.classList.toggle('active');
+  if (!selectedDate || !isInPeriod(selectedDate)) return;
+  const p = getPeriodRange(selectedDate);
+  if (!p) return;
+  if (!p.symptoms) p.symptoms = [];
+  if (el.classList.contains('active')) {
+    if (!p.symptoms.includes(symptom)) p.symptoms.push(symptom);
+  } else {
+    p.symptoms = p.symptoms.filter(s => s !== symptom);
+  }
+  saveData();
+}
+
+function updateSymptomTags(symptoms) {
+  const tags = document.querySelectorAll('.symptom-tag');
+  tags.forEach(t => {
+    t.classList.remove('active');
+    if (symptoms.includes(t.textContent.replace(/^[^一-龥]+/, ''))) {
+      t.classList.add('active');
+    }
+  });
+}
+
+// ============ 预测 & 状态 ============
+function predictNext() {
+  if (periods.length === 0) return null;
+  const last = periods[periods.length - 1];
+
+  // 计算平均周期
+  let totalCycle = 0, cycleCount = 0;
+  for (let i = 1; i < periods.length; i++) {
+    const prev = new Date(periods[i-1].start + 'T00:00:00');
+    const curr = new Date(periods[i].start + 'T00:00:00');
+    const diff = Math.round((curr - prev) / 86400000);
+    if (diff > 15 && diff < 60) { totalCycle += diff; cycleCount++; }
+  }
+  const avgCycle = cycleCount > 0 ? Math.round(totalCycle / cycleCount) : settings.cycleDays;
+
+  const lastStart = new Date(last.start + 'T00:00:00');
+  const nextStart = new Date(lastStart);
+  nextStart.setDate(nextStart.getDate() + avgCycle);
+
+  // 平均经期长度
+  let totalDur = 0;
+  for (let p of periods) {
+    const s = new Date(p.start + 'T00:00:00');
+    const e = new Date(p.end + 'T00:00:00');
+    totalDur += Math.round((e - s) / 86400000) + 1;
+  }
+  const avgDur = Math.round(totalDur / periods.length);
+
+  return { nextStart, avgCycle, avgDur };
+}
+
+function updateStatus() {
+  const emoji = document.getElementById('statusEmoji');
+  const title = document.getElementById('statusTitle');
+  const desc = document.getElementById('statusDesc');
+  const badge = document.getElementById('statusBadge');
+
+  if (periods.length === 0) {
+    emoji.textContent = '🌙'; title.textContent = '欢迎来到小月历';
+    desc.textContent = '点击日历开始记录你的经期吧';
+    badge.textContent = '新用户'; badge.className = 'status-badge badge-nodata';
+    document.getElementById('topBadge').textContent = '等你记录';
+    return;
+  }
+
+  const today = new Date();
+  const todayStr = formatDate(today);
+  const inP = isInPeriod(todayStr);
+
+  if (inP) {
+    const p = getPeriodRange(todayStr);
+    const s = new Date(p.start + 'T00:00:00');
+    const e = new Date(p.end + 'T00:00:00');
+    const dayNum = Math.round((today - s) / 86400000) + 1;
+    const totalDays = Math.round((e - s) / 86400000) + 1;
+    emoji.textContent = '🩸'; title.textContent = `经期第 ${dayNum} 天`;
+    desc.textContent = `预计 ${p.end} 结束（共${totalDays}天）`;
+    badge.textContent = '经期中'; badge.className = 'status-badge badge-period';
+    document.getElementById('topBadge').textContent = '经期第' + dayNum + '天';
+    return;
+  }
+
+  const pred = predictNext();
+  if (pred) {
+    const daysUntil = Math.round((pred.nextStart - today) / 86400000);
+    if (daysUntil <= settings.remindBefore && daysUntil > 0) {
+      emoji.textContent = '⚠️'; title.textContent = `${daysUntil} 天后可能来姨妈`;
+      desc.textContent = `预测日：${formatDate(pred.nextStart)} · 周期${pred.avgCycle}天`;
+      badge.textContent = '即将到来'; badge.className = 'status-badge badge-warn';
+      document.getElementById('topBadge').textContent = daysUntil + '天后';
+    } else if (daysUntil <= 0) {
+      const overdue = Math.abs(daysUntil);
+      emoji.textContent = '🤔'; title.textContent = `已推迟 ${overdue} 天`;
+      desc.textContent = '可以再观察几天，不用着急';
+      badge.textContent = '关注中'; badge.className = 'status-badge badge-warn';
+      document.getElementById('topBadge').textContent = '推迟' + overdue + '天';
+    } else {
+      emoji.textContent = '🌸'; title.textContent = '安全期 · 好心情';
+      desc.textContent = `距下次预测还有 ${daysUntil} 天`;
+      badge.textContent = '安全期'; badge.className = 'status-badge badge-safe';
+      document.getElementById('topBadge').textContent = '安全期';
+    }
+  }
+}
+
+// ============ 统计页面 ============
+function renderStats() {
+  const pred = predictNext();
+  document.getElementById('statCount').textContent = periods.length;
+
+  if (pred) {
+    document.getElementById('statCycle').textContent = pred.avgCycle;
+    document.getElementById('statDuration').textContent = pred.avgDur;
+    document.getElementById('statNext').textContent = formatDate(pred.nextStart);
+  } else {
+    document.getElementById('statCycle').textContent = '--';
+    document.getElementById('statDuration').textContent = '--';
+    document.getElementById('statNext').textContent = '--';
+  }
+
+  const list = document.getElementById('historyList');
+  if (periods.length === 0) {
+    list.innerHTML = '<div style="color:var(--sub);text-align:center;padding:20px;">暂无记录 🌸</div>';
+  } else {
+    list.innerHTML = [...periods].reverse().map(p => {
+      const s = new Date(p.start + 'T00:00:00');
+      const e = new Date(p.end + 'T00:00:00');
+      const dur = Math.round((e - s) / 86400000) + 1;
+      const sym = (p.symptoms && p.symptoms.length > 0) ? p.symptoms.join(' · ') : '未记录';
+      return `<div class="history-item">
+        <div><div class="history-date">${p.start} → ${p.end}</div>
+        <div class="history-detail">持续 ${dur} 天 · ${sym}</div></div>
+        <span style="cursor:pointer;font-size:18px;" onclick="deletePeriod('${p.start}')">🗑</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+function deletePeriod(startStr) {
+  periods = periods.filter(p => p.start !== startStr);
+  saveData();
+  renderCalendar();
+  updateStatus();
+  renderStats();
+  toast('已删除');
+}
+
+// ============ 页面切换 ============
+function switchPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  if (page === 'calendar') {
+    document.getElementById('pageCalendar').classList.add('show');
+    document.querySelectorAll('.nav-item')[0].classList.add('active');
+  } else if (page === 'stats') {
+    document.getElementById('pageStats').classList.add('show');
+    document.querySelectorAll('.nav-item')[1].classList.add('active');
+    renderStats();
+  } else if (page === 'settings') {
+    document.getElementById('pageSettings').classList.add('show');
+    document.querySelectorAll('.nav-item')[2].classList.add('active');
+  }
+}
+
+// ============ 弹窗 & Toast ============
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ============ 数据导入导出 ============
+function exportData() {
+  const data = JSON.stringify({ periods, settings }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = '小月历_备份_' + formatDate(new Date()) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('已导出 📤');
+}
+
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (data.periods && data.settings) {
+          periods = data.periods;
+          settings = { ...settings, ...data.settings };
+          saveData();
+          saveSettings();
+          renderCalendar();
+          updateStatus();
+          toast('数据已导入 ✅');
+        } else {
+          toast('文件格式不正确');
+        }
+      } catch(err) { toast('导入失败'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+function clearAll() {
+  document.getElementById('modalTitle').textContent = '确认清除';
+  document.getElementById('modalMsg').textContent = '将删除所有经期记录，此操作不可恢复。';
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('modalConfirm').onclick = () => {
+    periods = [];
+    saveData();
+    renderCalendar();
+    updateStatus();
+    renderStats();
+    closeModal();
+    toast('已清除');
+  };
+}
+
+// ============ 工具函数 ============
+function formatDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ============ 初始化 ============
+function init() {
+  loadData();
+  const now = new Date();
+  currentYear = now.getFullYear();
+  currentMonth = now.getMonth();
+  selectedDate = formatDate(now);
+  renderCalendar();
+  updateStatus();
+
+  // 检查提醒
+  if (periods.length > 0 && settings.remindBefore > 0) {
+    const pred = predictNext();
+    if (pred) {
+      const daysUntil = Math.round((pred.nextStart - now) / 86400000);
+      if (daysUntil === settings.remindBefore && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('🌸 小月历提醒', {
+          body: `预计 ${daysUntil} 天后姨妈来访，提前准备哦`,
+          icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="80" font-size="80">🌸</text></svg>'
+        });
+      }
+    }
+  }
+}
+
+// 请求通知权限
+if ('Notification' in window && Notification.permission === 'default') {
+  setTimeout(() => Notification.requestPermission(), 3000);
+}
+
+// ============ PWA 安装 ============
+let installPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  // 显示安装条
+  setTimeout(() => showInstallBanner(), 1500);
+});
+
+function showInstallBanner() {
+  const banner = document.createElement('div');
+  banner.id = 'installBanner';
+  banner.style.cssText = `
+    position:fixed;bottom:100px;left:16px;right:16px;
+    background:#fff;border-radius:18px;padding:16px 20px;
+    box-shadow:0 4px 24px rgba(0,0,0,0.15);z-index:150;
+    display:flex;align-items:center;gap:12px;
+    animation:slideUp 0.3s ease-out;
+  `;
+  banner.innerHTML = `
+    <span style="font-size:36px;">🌸</span>
+    <div style="flex:1;"><div style="font-weight:700;font-size:15px;">添加到主屏幕</div>
+    <div style="font-size:12px;color:#8a7a80;">像 App 一样随时打开</div></div>
+    <button id="btnInstall" style="background:#ff5885;color:#fff;border:none;
+      padding:10px 18px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;
+      font-family:inherit;">安装</button>
+  `;
+  document.body.appendChild(banner);
+  document.getElementById('btnInstall').onclick = () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.then(() => { installPrompt = null; });
+    }
+    banner.remove();
+  };
+  setTimeout(() => { if (document.getElementById('installBanner')) banner.remove(); }, 12000);
+}
+
+// 注册 Service Worker（离线 + 更新）
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          toast('有新版本可用，刷新后更新 ✨');
+        }
+      });
+    });
+  }).catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
